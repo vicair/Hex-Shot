@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <title>Hex-Shot · 3D 弹射打靶</title>
+  </head>
+  <body>
+    <div id="app">
+      <div id="canvas-container" aria-label="Hex-Shot 3D 游戏画布"></div>
+
+      <header class="hud-top">
+        <div class="hud-brand">
+          <span class="brand-badge">HEX-SHOT</span>
+          <span class="wave-pill" id="hud-wave">WAVE 1</span>
+        </div>
+
+        <div class="hud-stats">
+          <div class="stat-card">
+            <span class="stat-label">得分</span>
+            <strong class="stat-value" id="hud-score">0</strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">连击</span>
+            <strong class="stat-value accent-combo" id="hud-combo">x0</strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">剩余弹药</span>
+            <strong class="stat-value accent-ammo" id="hud-ammo">10</strong>
+          </div>
+        </div>
+
+        <button class="btn-icon" id="btn-restart-top" type="button" title="重新开始">
+          重开
+        </button>
+      </header>
+
+      <div class="hud-feedback" id="hud-feedback" aria-live="polite"></div>
+
+      <footer class="hud-bottom">
+        <div class="hint-pill" id="hud-hint">
+          按住画面向后拖拽蓄力瞄准，松开发射（右键 / Esc 取消）
+        </div>
+        <div class="power-bar-wrap" id="power-bar-wrap" hidden>
+          <span class="power-label">蓄力</span>
+          <div class="power-track">
+            <div class="power-fill" id="power-fill"></div>
+          </div>
+          <span class="power-percent" id="power-percent">0%</span>
+        </div>
+      </footer>
+
+      <div class="overlay" id="gameover-overlay" hidden>
+        <div class="overlay-card">
+          <p class="overlay-kicker">ROUND COMPLETE</p>
+          <h2 class="overlay-title">本轮弹射结束</h2>
+          <div class="summary-grid">
+            <div class="summary-item">
+              <span>最终得分</span>
+              <strong id="final-score">0</strong>
+            </div>
+            <div class="summary-item">
+              <span>命中靶标</span>
+              <strong id="final-hits">0</strong>
+            </div>
+            <div class="summary-item">
+              <span>最高连击</span>
+              <strong id="final-max-combo">x0</strong>
+            </div>
+            <div class="summary-item">
+              <span>到达波次</span>
+              <strong id="final-wave">1</strong>
+            </div>
+          </div>
+          <button class="btn-primary" id="btn-restart-modal" type="button">
+            再来一局
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

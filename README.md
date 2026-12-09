@@ -2,7 +2,8 @@
 
 基于 **Three.js + Vite + TypeScript** 构建的轻量 3D 网页弹射打靶小游戏，支持桌面键鼠与移动端触屏即点即玩。
 
-- **在线试玩（GitHub Pages）**：https://vicair.github.io/Hex-Shot/
+- **在线试玩（Cloudflare Pages · 推荐）**：https://hex-shot.pages.dev/
+- **在线试玩（GitHub Pages · 备用）**：https://vicair.github.io/Hex-Shot/
 
 ## 玩法操作
 - **瞄准蓄力**：按住画布向后拖拽蓄力，实时显示 3D 抛物线预览与落点环；轨迹锁中靶标时高亮绿光提示。

@@ -1,0 +1,11 @@
+# Cloudflare Pages response headers for Hex-Shot
+# Always revalidate entry HTML so mobile/WeChat gets updates without ?v= query strings
+/
+  Cache-Control: no-cache, must-revalidate
+
+/index.html
+  Cache-Control: no-cache, must-revalidate
+
+# Vite hashed build artifacts are immutable and safe for long-term caching
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable

@@ -49,7 +49,7 @@ function renderHud(state: GameSnapshot): void {
     hudHint.classList.toggle('is-locked', state.isLockedOnTarget);
   } else {
     powerBarWrap.hidden = true;
-    hudHint.textContent = '按住画面向后拖拽蓄力瞄准，松开发射（右键 / Esc 取消）';
+    hudHint.textContent = '在画面任意位置按住向下拖拽蓄力，松开发射（右键 / Esc 取消）';
     hudHint.classList.remove('is-locked');
   }
 

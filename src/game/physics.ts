@@ -4,6 +4,7 @@ import {
   type LaunchSolution,
   type TargetCollider,
   type TrajectoryPreview,
+  type Vec2,
   type Vec3,
 } from './types.ts';
 
@@ -47,6 +48,67 @@ export function computeLaunchSolution(
   const clampedPull = Math.min(rawDist, config.maxPullDistance);
   const pullSpan = Math.max(0.001, config.maxPullDistance - config.minPullDistance);
   const powerRatio = Math.max(0, Math.min(1, (clampedPull - config.minPullDistance) / pullSpan));
+
+  const horizontalSpeed =
+    config.minHorizontalSpeed +
+    powerRatio * (config.maxHorizontalSpeed - config.minHorizontalSpeed);
+
+  const vx = Math.sin(yaw) * horizontalSpeed;
+  const vz = -Math.cos(yaw) * horizontalSpeed;
+  const vy = horizontalSpeed * config.launchAngleBias + config.launchBaseUpSpeed;
+
+  return {
+    valid: true,
+    powerRatio,
+    yaw,
+    clampedPull,
+    velocity: { x: vx, y: vy, z: vz },
+  };
+}
+
+/**
+ * Convert viewport-space slingshot drag into a 3D launch velocity.
+ * Normalizes pull distance against viewport height and available room below dragStart.y
+ * so PC windows, high-DPI monitors, and mobile screens all smoothly reach 0%..100% power.
+ */
+export function computeScreenLaunchSolution(
+  dragStart: Vec2,
+  dragCurrent: Vec2,
+  viewportHeight: number,
+  config: GameConfig = GAME_CONFIG,
+): LaunchSolution {
+  // Slingshot feel: pulling right (+X) aims left (-X); pulling down (+Y) aims forward (-Z).
+  const aimX = dragStart.x - dragCurrent.x;
+  const aimForward = dragCurrent.y - dragStart.y;
+  const rawDist = Math.hypot(aimX, aimForward);
+
+  if (aimForward < config.screenMinPullPx * 0.4 || rawDist < config.screenMinPullPx) {
+    return {
+      valid: false,
+      powerRatio: 0,
+      yaw: 0,
+      clampedPull: 0,
+      velocity: { x: 0, y: 0, z: 0 },
+    };
+  }
+
+  const safeHeight = Math.max(config.screenMinFullPullPx, viewportHeight);
+  const baseFullPullPx = Math.max(
+    config.screenMinFullPullPx,
+    Math.min(config.screenMaxFullPullPx, safeHeight * config.screenPullHeightRatio),
+  );
+  const availableDownPx = Math.max(
+    config.screenMinFullPullPx,
+    safeHeight - dragStart.y - config.screenBottomMarginPx,
+  );
+  const effectiveFullPullPx = Math.min(baseFullPullPx, availableDownPx);
+
+  const clampedPull = Math.min(rawDist, effectiveFullPullPx);
+  const pullSpan = Math.max(1, effectiveFullPullPx - config.screenMinPullPx);
+  const powerRatio = Math.max(0, Math.min(1, (clampedPull - config.screenMinPullPx) / pullSpan));
+
+  const rawYaw = Math.atan2(aimX, aimForward);
+  const yaw = Math.max(-config.maxYawRadians, Math.min(config.maxYawRadians, rawYaw));
 
   const horizontalSpeed =
     config.minHorizontalSpeed +

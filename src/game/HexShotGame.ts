@@ -2,13 +2,19 @@ import * as THREE from 'three';
 import {
   buildTrajectoryPreview,
   clampDeltaTime,
-  computeLaunchSolution,
+  computeScreenLaunchSolution,
   findEarliestTargetHit,
   stepBallisticBody,
 } from './physics.ts';
 import { ParticleBurstManager } from './ParticleBurst.ts';
 import { buildWaveBlueprints, TargetFactory, type ActiveTarget } from './TargetFactory.ts';
-import { GAME_CONFIG, type GameSnapshot, type LaunchSolution, type Vec3 } from './types.ts';
+import {
+  GAME_CONFIG,
+  type GameSnapshot,
+  type LaunchSolution,
+  type Vec2,
+  type Vec3,
+} from './types.ts';
 
 interface ActiveProjectile {
   mesh: THREE.Mesh;
@@ -35,11 +41,6 @@ export class HexShotGame {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly raycaster = new THREE.Raycaster();
   private readonly pointerNdc = new THREE.Vector2();
-  private readonly aimPlane = new THREE.Plane(
-    new THREE.Vector3(0, 1, 0),
-    -GAME_CONFIG.launchOrigin.y,
-  );
-  private readonly planeHitTemp = new THREE.Vector3();
 
   private readonly targetFactory = new TargetFactory();
   private readonly burstManager: ParticleBurstManager;
@@ -72,16 +73,18 @@ export class HexShotGame {
   private readonly projectiles: ActiveProjectile[] = [];
 
   // Camera base & shake
-  private readonly baseCameraPos = new THREE.Vector3(0, 6.4, 14.6);
-  private readonly cameraLookTarget = new THREE.Vector3(0, 1.15, -2.0);
+  private readonly baseCameraPos = new THREE.Vector3(0, 6.5, 14.9);
+  private readonly cameraLookTarget = new THREE.Vector3(0, 1.05, -1.8);
   private shakeIntensity = 0;
 
-  // Aiming state
+  // Aiming & Raycaster hover state
   private activePointerId: number | null = null;
-  private dragStartWorld: Vec3 | null = null;
+  private dragStartScreen: Vec2 | null = null;
+  private dragViewportHeight = 720;
   private isAiming = false;
   private currentSolution: LaunchSolution | null = null;
   private isLockedOnTarget = false;
+  private hoveredTargetId: string | null = null;
 
   // Game state
   private score = 0;
@@ -529,23 +532,56 @@ export class HexShotGame {
     window.removeEventListener('keydown', this.handleKeyDown);
   }
 
-  private raycastAimPlane(clientX: number, clientY: number): Vec3 | null {
+  private getLocalPointer(clientX: number, clientY: number): { point: Vec2; rect: DOMRect } | null {
     const rect = this.renderer.domElement.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) {
       return null;
     }
+    return {
+      rect,
+      point: {
+        x: clientX - rect.left,
+        y: clientY - rect.top,
+      },
+    };
+  }
 
-    // Screen pixels -> Normalized Device Coordinates [-1, 1]
-    this.pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
-    this.pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
-
-    this.raycaster.setFromCamera(this.pointerNdc, this.camera);
-    const hit = this.raycaster.ray.intersectPlane(this.aimPlane, this.planeHitTemp);
-    if (!hit) {
-      return null;
+  private updateHoverTarget(clientX: number, clientY: number): void {
+    const local = this.getLocalPointer(clientX, clientY);
+    if (!local || this.isGameOver || this.targets.length === 0) {
+      this.setHoveredTarget(null);
+      return;
     }
 
-    return { x: hit.x, y: hit.y, z: hit.z };
+    // Raycaster screen-to-3D target hover highlight
+    this.pointerNdc.x = (local.point.x / local.rect.width) * 2 - 1;
+    this.pointerNdc.y = -(local.point.y / local.rect.height) * 2 + 1;
+    this.raycaster.setFromCamera(this.pointerNdc, this.camera);
+
+    const groups = this.targets.map((t) => t.group);
+    const hits = this.raycaster.intersectObjects(groups, true);
+    if (hits.length === 0) {
+      this.setHoveredTarget(null);
+      return;
+    }
+
+    let obj: THREE.Object3D | null = hits[0].object;
+    while (obj && obj.parent && obj.parent !== this.scene) {
+      obj = obj.parent;
+    }
+    const matched = this.targets.find((t) => t.group === obj);
+    this.setHoveredTarget(matched ? matched.blueprint.id : null);
+  }
+
+  private setHoveredTarget(targetId: string | null): void {
+    if (this.hoveredTargetId === targetId) return;
+    this.hoveredTargetId = targetId;
+    this.renderer.domElement.style.cursor = targetId ? 'pointer' : 'crosshair';
+    for (const target of this.targets) {
+      if (target.locked) continue;
+      const haloMat = target.haloMesh.material as THREE.MeshBasicMaterial;
+      haloMat.opacity = target.blueprint.id === targetId ? 0.72 : 0.38;
+    }
   }
 
   private readonly handlePointerDown = (event: PointerEvent): void => {
@@ -558,11 +594,13 @@ export class HexShotGame {
       return;
     }
 
-    const hit = this.raycastAimPlane(event.clientX, event.clientY);
-    if (!hit) return;
+    const local = this.getLocalPointer(event.clientX, event.clientY);
+    if (!local) return;
 
+    this.setHoveredTarget(null);
     this.activePointerId = event.pointerId;
-    this.dragStartWorld = hit;
+    this.dragStartScreen = local.point;
+    this.dragViewportHeight = local.rect.height;
     this.isAiming = true;
     this.currentSolution = null;
     this.isLockedOnTarget = false;
@@ -577,14 +615,23 @@ export class HexShotGame {
   };
 
   private readonly handlePointerMove = (event: PointerEvent): void => {
-    if (!this.isAiming || event.pointerId !== this.activePointerId || !this.dragStartWorld) {
+    if (!this.isAiming) {
+      this.updateHoverTarget(event.clientX, event.clientY);
+      return;
+    }
+    if (event.pointerId !== this.activePointerId || !this.dragStartScreen) {
       return;
     }
 
-    const hit = this.raycastAimPlane(event.clientX, event.clientY);
-    if (!hit) return;
+    const local = this.getLocalPointer(event.clientX, event.clientY);
+    if (!local) return;
 
-    this.currentSolution = computeLaunchSolution(this.dragStartWorld, hit, GAME_CONFIG);
+    this.currentSolution = computeScreenLaunchSolution(
+      this.dragStartScreen,
+      local.point,
+      this.dragViewportHeight,
+      GAME_CONFIG,
+    );
     this.refreshAimingVisuals();
     this.emitSnapshot();
   };
@@ -642,7 +689,7 @@ export class HexShotGame {
     const isPortrait = aspect < 0.85;
     this.camera.fov = isPortrait ? 60 : 48;
     this.camera.aspect = aspect;
-    this.baseCameraPos.set(0, isPortrait ? 7.4 : 6.4, isPortrait ? 16.4 : 14.6);
+    this.baseCameraPos.set(0, isPortrait ? 7.4 : 6.5, isPortrait ? 16.4 : 14.9);
     this.camera.position.copy(this.baseCameraPos);
     this.camera.lookAt(this.cameraLookTarget);
     this.camera.updateProjectionMatrix();
@@ -651,7 +698,7 @@ export class HexShotGame {
   private cancelAiming(): void {
     this.isAiming = false;
     this.activePointerId = null;
-    this.dragStartWorld = null;
+    this.dragStartScreen = null;
     this.currentSolution = null;
     this.isLockedOnTarget = false;
     this.hideTrajectoryPreview();

@@ -1,3 +1,8 @@
+export interface Vec2 {
+  x: number;
+  y: number;
+}
+
 export interface Vec3 {
   x: number;
   y: number;
@@ -9,6 +14,11 @@ export interface GameConfig {
   launchOrigin: Vec3;
   minPullDistance: number;
   maxPullDistance: number;
+  screenMinPullPx: number;
+  screenPullHeightRatio: number;
+  screenMinFullPullPx: number;
+  screenMaxFullPullPx: number;
+  screenBottomMarginPx: number;
   minHorizontalSpeed: number;
   maxHorizontalSpeed: number;
   launchAngleBias: number;
@@ -28,6 +38,11 @@ export const GAME_CONFIG: GameConfig = {
   launchOrigin: { x: 0, y: 1.15, z: 7.2 },
   minPullDistance: 0.5,
   maxPullDistance: 7.2,
+  screenMinPullPx: 14,
+  screenPullHeightRatio: 0.26,
+  screenMinFullPullPx: 85,
+  screenMaxFullPullPx: 210,
+  screenBottomMarginPx: 16,
   minHorizontalSpeed: 6.2,
   maxHorizontalSpeed: 18.5,
   launchAngleBias: 0.56,

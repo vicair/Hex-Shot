@@ -11,7 +11,7 @@
 
 ## 工程亮点
 - **零第三方物理引擎**：纯 TypeScript 实现轻量化抛物线积分与扫掠线段-球体碰撞检测（防高速穿模），附零依赖原生单元测试（`tests/physics.test.ts`）。
-- **Three.js `Raycaster` 平面投射**：屏幕坐标归一化（NDC）投射至水平瞄准面，一套 Pointer Events 兼容键鼠与触屏（`touch-action: none`）。
+- **屏幕比例自适应蓄力 + `Raycaster` 靶标悬停**：拖拽蓄力按视口高度与底部剩余空间动态归一化，PC 小窗、高分屏与手机竖屏均可顺畅 0%–100% 拉满；配合 `Raycaster` 实现 3D 靶标悬停探测与高亮。
 - **Web 端性能与稳定性**：`requestAnimationFrame` + `dt` 步长钳制（防切后台瞬移）、`pixelRatio <= 2` 限制防手机过热、`three` 独立分包缓存（首包 gzip 约 133 KB）与退出/重开显存 `dispose()` 回收。
 
 ## 本地运行

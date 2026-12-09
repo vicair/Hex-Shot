@@ -4,6 +4,7 @@ import {
   buildTrajectoryPreview,
   clampDeltaTime,
   computeLaunchSolution,
+  computeScreenLaunchSolution,
   findEarliestTargetHit,
   intersectSegmentSphere,
   sampleBallisticPoint,
@@ -101,4 +102,35 @@ test('buildTrajectoryPreview detects target lock along predicted arc', () => {
     ],
   );
   assert.equal(earliest?.target.id, 'front');
+});
+
+test('regression: screen-space drag reaches 100% power on PC even when starting near bottom slingshot', () => {
+  const pcWindowHeight = 680;
+  // User starts clicking directly on the slingshot near the bottom of a small PC window (110px above bottom)
+  const startNearSlingshot = { x: 480, y: 570 };
+  const draggedToBottomEdge = { x: 480, y: 664 };
+
+  const sol = computeScreenLaunchSolution(startNearSlingshot, draggedToBottomEdge, pcWindowHeight);
+  assert.equal(sol.valid, true);
+  assert.equal(sol.powerRatio, 1, 'dragging to bottom edge must smoothly reach 100% power');
+  assert.ok(sol.velocity.z < -18 && sol.velocity.y > 10);
+});
+
+test('computeScreenLaunchSolution scales consistently across resolutions and maps horizontal slingshot aim', () => {
+  // Center start on 1000px viewport: 26% height = 260px clamped to max 210px full pull
+  const start = { x: 500, y: 400 };
+  const fullDown = { x: 500, y: 610 };
+  const fullSol = computeScreenLaunchSolution(start, fullDown, 1000);
+  assert.equal(fullSol.valid, true);
+  assert.equal(fullSol.powerRatio, 1);
+
+  // Pull right (+X) aims left (-X); pull left (-X) aims right (+X)
+  const pullRight = computeScreenLaunchSolution(start, { x: 580, y: 520 }, 1000);
+  const pullLeft = computeScreenLaunchSolution(start, { x: 420, y: 520 }, 1000);
+  assert.ok(pullRight.valid && pullRight.velocity.x < 0);
+  assert.ok(pullLeft.valid && pullLeft.velocity.x > 0);
+
+  // Reject tiny drags and upward drags
+  assert.equal(computeScreenLaunchSolution(start, { x: 500, y: 405 }, 1000).valid, false);
+  assert.equal(computeScreenLaunchSolution(start, { x: 500, y: 300 }, 1000).valid, false);
 });

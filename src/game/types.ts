@@ -51,7 +51,7 @@ export const GAME_CONFIG: GameConfig = {
   projectileRadius: 0.28,
   floorY: 0,
   initialAmmo: 10,
-  waveClearBonusAmmo: 3,
+  waveClearBonusAmmo: 8,
   maxDt: 0.05,
   trajectorySteps: 34,
   trajectoryStepDt: 0.048,
